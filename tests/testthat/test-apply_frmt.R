@@ -829,3 +829,169 @@ test_that("apply_tfrmt drops ..tfrmt_post_space_row and inserts post space rows"
     # post-space rows should be present (more rows than input groups x labels)
     expect_gt(nrow(result), 2L)
 })
+
+test_that("applying frmt_text", {
+    sample_df <- tibble::tibble(x = c("Drug A 10 mg", NA, "Placebo"))
+
+    expect_true(is_frmt(frmt_text()))
+
+    # values pass through unchanged, missing values stay missing by default
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_text(),
+            .data = sample_df,
+            value = rlang::quo(x)
+        )$x,
+        c("Drug A 10 mg", NA, "Placebo")
+    )
+
+    # missing values are replaced
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_text(missing = "--"),
+            .data = sample_df,
+            value = rlang::quo(x)
+        )$x,
+        c("Drug A 10 mg", "--", "Placebo")
+    )
+
+    # numbers are converted to text
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_text(),
+            .data = tibble::tibble(x = c(1, 2.5)),
+            value = rlang::quo(x)
+        )$x,
+        c("1", "2.5")
+    )
+
+    # mocks show the mock text
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_text(mock_text = "Treatment"),
+            .data = sample_df,
+            value = rlang::quo(x),
+            mock = TRUE
+        )$x,
+        rep("Treatment", 3)
+    )
+})
+
+test_that("numeric frmts format a character value column", {
+    sample_df <- tibble::tibble(x = c("1234.5678", "8.9101", NA))
+
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt("xxx.x"),
+            .data = sample_df,
+            value = rlang::quo(x)
+        )$x,
+        c("1234.6", "  8.9", NA)
+    )
+
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_when(">1000" ~ frmt("XXX"), "TRUE" ~ "Low"),
+            .data = sample_df[1:2, ],
+            value = rlang::quo(x)
+        )$x,
+        c("1235", "Low")
+    )
+
+    # frmt_when compares numerically, not as strings ("9" > "10" as strings)
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_when(">5" ~ "High", "TRUE" ~ "Low"),
+            .data = tibble::tibble(x = c("9", "10", "2")),
+            value = rlang::quo(x)
+        )$x,
+        c("High", "High", "Low")
+    )
+})
+
+test_that("numeric frmts warn about text values they can't format", {
+    sample_df <- tibble::tibble(x = c("12.34", "Placebo"))
+
+    expect_warning(
+        out <- apply_frmt(
+            frmt_def = frmt("xx.x", missing = "NE"),
+            .data = sample_df,
+            value = rlang::quo(x)
+        ),
+        "Non-numeric values could not be formatted as numbers.*Placebo.*frmt_text"
+    )
+    expect_identical(out$x, c("12.3", "NE"))
+})
+
+test_that("frmt_text and numeric frmts mix in one table", {
+    # nolint start: commas_linter
+    sample_df <- tibble::tribble(
+        ~lbl     , ~col      , ~param , ~value         ,
+        "Test 1" , "Group 1" , "grp"  , "Drug A 10 mg" ,
+        "Test 1" , "N"       , "N"    , "86"           ,
+        "Test 1" , "Est"     , "est"  , "47.6744"      ,
+        "Test 2" , "Group 1" , "grp"  , "Placebo"      ,
+        "Test 2" , "N"       , "N"    , "84"           ,
+        "Test 2" , "Est"     , "est"  , "26.1905"
+    )
+    # nolint end
+
+    sample_tfrmt <- tfrmt(
+        label = lbl,
+        column = col,
+        param = param,
+        value = value,
+        body_plan = body_plan(
+            frmt_structure(
+                group_val = ".default",
+                label_val = ".default",
+                frmt("xx.x")
+            ),
+            frmt_structure(
+                group_val = ".default",
+                label_val = ".default",
+                grp = frmt_text()
+            ),
+            frmt_structure(
+                group_val = ".default",
+                label_val = ".default",
+                N = frmt("xxx")
+            )
+        )
+    )
+
+    result <- apply_tfrmt(sample_df, sample_tfrmt)
+
+    expect_identical(result$`Group 1`, c("Drug A 10 mg", "Placebo"))
+    expect_identical(result$N, c(" 86", " 84"))
+    expect_identical(result$Est, c("47.7", "26.2"))
+
+    # frmt_text inside frmt_combine
+    combine_tfrmt <- tfrmt(
+        label = lbl,
+        column = col,
+        param = param,
+        value = value,
+        body_plan = body_plan(
+            frmt_structure(
+                group_val = ".default",
+                label_val = ".default",
+                frmt_combine(
+                    "{grp} (N={N})",
+                    grp = frmt_text(),
+                    N = frmt("xx")
+                )
+            )
+        )
+    )
+
+    combine_result <- sample_df %>%
+        dplyr::filter(.data$param != "est") %>%
+        dplyr::mutate(col = "Group 1") %>%
+        apply_tfrmt(combine_tfrmt)
+
+    expect_identical(
+        combine_result$`Group 1`,
+        c("Drug A 10 mg (N=86)", "Placebo (N=84)")
+    )
+})
