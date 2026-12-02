@@ -1,0 +1,5 @@
+            |                   Group 1                 |                   Group 2               | Difference G1 vs. G2|
+                                             |  95 % CI |                              |  95 % CI |       | 95 % CI     |
+Test        | Group 1   | N  | n  | Estimate | LL | UL  | Group 2 | N  | n  | Estimate | LL | UL  | Value | LL | UL     |
+-------------------------------------------------------------------------------------------------------------------------
+Stub        | Stub      | R  | R  | R        | R  | R   | Stub    | R  | R  | R        | R  | R   | R     | R  | R
