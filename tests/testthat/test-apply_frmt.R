@@ -999,3 +999,93 @@ test_that("frmt_text and numeric frmts mix in one table", {
         c("Drug A 10 mg (N=86)", "Placebo (N=84)")
     )
 })
+
+test_that("frmt_when evaluates string conditions on the text values", {
+    # regression: a character value column with string conditions
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_when("=='Y'" ~ "Yes", "TRUE" ~ "No"),
+            .data = tibble::tibble(x = c("Y", "N", NA)),
+            value = rlang::quo(x)
+        )$x,
+        c("Yes", "No", "No")
+    )
+
+    # text and numbers in one column, each handled by its own condition
+    expect_no_warning(
+        out <- apply_frmt(
+            frmt_def = frmt_when(
+                "=='NE'" ~ "Not estimable",
+                "TRUE" ~ frmt("xx.x")
+            ),
+            .data = tibble::tibble(x = c("NE", "1.25")),
+            value = rlang::quo(x)
+        )
+    )
+    expect_identical(out$x, c("Not estimable", " 1.2"))
+
+    # numeric conditions skip text values without warning
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_when(
+                "=='NE'" ~ "NE",
+                ">=10" ~ frmt("xx"),
+                "TRUE" ~ frmt("x.x")
+            ),
+            .data = tibble::tibble(x = c("NE", "12.3", "1.23")),
+            value = rlang::quo(x)
+        )$x,
+        c("NE", "12", "1.2")
+    )
+})
+
+test_that("frmt_when passes text values to frmt_text", {
+    sample_df <- tibble::tibble(x = c("Drug A", "Placebo", NA))
+
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_when("TRUE" ~ frmt_text(missing = "--")),
+            .data = sample_df,
+            value = rlang::quo(x)
+        )$x,
+        c("Drug A", "Placebo", "--")
+    )
+
+    expect_identical(
+        apply_frmt(
+            frmt_def = frmt_when("=='Placebo'" ~ "PBO", "TRUE" ~ frmt_text()),
+            .data = sample_df[1:2, ],
+            value = rlang::quo(x)
+        )$x,
+        c("Drug A", "PBO")
+    )
+
+    # numeric format still warns about text it is applied to
+    expect_warning(
+        apply_frmt(
+            frmt_def = frmt_when("TRUE" ~ frmt("xx.x")),
+            .data = sample_df,
+            value = rlang::quo(x)
+        ),
+        "Non-numeric values could not be formatted as numbers.*Drug A, Placebo"
+    )
+})
+
+test_that("frmt_text prints and converts to character", {
+    expect_identical(format(frmt_text()), "< frmt_text | Mock text: `Text` >")
+    expect_output(
+        print(frmt_text("--", "Group")),
+        "frmt_text | Mock text: `Group`",
+        fixed = TRUE
+    )
+
+    expect_identical(as.character(frmt_text()), "frmt_text(mock_text = 'Text')")
+    expect_identical(
+        as.character(frmt_text(missing = "--", mock_text = "Group")),
+        "frmt_text(missing = '--', mock_text = 'Group')"
+    )
+    expect_equal(
+        eval(parse(text = as.character(frmt_text(missing = "--")))),
+        frmt_text(missing = "--")
+    )
+})

@@ -838,3 +838,40 @@ test_that("json col_plan span_structure roundtrip with parentheses in column nam
         json_to_tfrmt(json = _) |>
         expect_equal(span_parenthesis, ignore_attr = TRUE)
 })
+
+test_that("json frmt_text round trip", {
+    text_tfrmt <- tfrmt(
+        label = lbl,
+        column = col,
+        param = param,
+        value = value,
+        body_plan = body_plan(
+            frmt_structure(frmt("xx.x")),
+            frmt_structure(grp = frmt_text(missing = "--", mock_text = "Group")),
+            frmt_structure(
+                est = frmt_when("=='NE'" ~ "Not estimable", TRUE ~ frmt_text())
+            )
+        )
+    )
+
+    round_trip <- text_tfrmt |>
+        tfrmt_to_json() |>
+        json_to_tfrmt(json = _)
+
+    expect_equal(round_trip, text_tfrmt, ignore_attr = TRUE)
+
+    # text values still survive formatting after the round trip
+    # nolint start: commas_linter
+    sample_df <- tibble::tribble(
+        ~lbl     , ~col      , ~param , ~value         ,
+        "Test 1" , "Group 1" , "grp"  , "Drug A 10 mg" ,
+        "Test 1" , "Est"     , "est"  , "NE"           ,
+        "Test 2" , "Group 1" , "grp"  , NA             ,
+        "Test 2" , "Est"     , "est"  , "Drug B"
+    )
+    # nolint end
+
+    out <- apply_tfrmt(sample_df, round_trip)
+    expect_identical(out$`Group 1`, c("Drug A 10 mg", "--"))
+    expect_identical(out$Est, c("Not estimable", "Drug B"))
+})

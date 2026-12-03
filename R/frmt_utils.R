@@ -270,6 +270,20 @@ print.frmt <- function(x, ...) {
 }
 
 #' @export
+format.frmt_text <- function(x, ...) {
+    paste0(
+        "< frmt_text | Mock text: `",
+        x$expression,
+        "` >"
+    )
+}
+
+#' @export
+print.frmt_text <- function(x, ...) {
+    cat(format(x), sep = "\n")
+}
+
+#' @export
 format.frmt_combine <- function(x, ...) {
     frmt_str <- paste0(
         "< frmt_combine | Expression: `",
@@ -541,6 +555,22 @@ as.character.frmt <- function(x, ...) {
             ""
         ),
         ")"
+    )
+}
+
+#' @method as.character frmt_text
+#' @export
+as.character.frmt_text <- function(x, ...) {
+    paste0(
+        "frmt_text(",
+        dplyr::if_else(
+            !is.null(x$missing),
+            paste0("missing = ", missing_to_chr(x$missing), ", "),
+            ""
+        ),
+        "mock_text = '",
+        x$expression,
+        "')"
     )
 }
 

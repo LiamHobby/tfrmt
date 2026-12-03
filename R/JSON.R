@@ -125,6 +125,11 @@ as_json.frmt <- function(x) {
 }
 
 #' @export
+as_json.frmt_text <- function(x) {
+    list(frmt_text = list(mock_text = x$expression, missing = x$missing))
+}
+
+#' @export
 as_json.frmt_when <- function(x) {
     lhs <- purrr::map_chr(x$frmt_ls, f_lhs_as_char)
     rhs <- x$frmt_ls |>
@@ -326,6 +331,16 @@ ls_to_frmt <- function(x) {
     )
 }
 
+ls_to_frmt_text <- function(x) {
+    x <- x %>%
+        purrr::map(unlist)
+
+    do.call(
+        frmt_text,
+        purrr::compact(list(missing = x$missing, mock_text = x$mock_text))
+    )
+}
+
 ls_to_frmt_combine <- function(x) {
     fmts <- x$frmt_ls %>%
         purrr::map(function(a_frmt) {
@@ -349,15 +364,16 @@ ls_to_frmt_when <- function(x) {
                 ) %>%
                     as.character()
             } else {
-                out <- stringr::str_c("'", a_frmt[[1]], "'")
+                out <- encodeString(a_frmt[[1]], quote = "\"")
             }
             out
         })
 
+    # conditions such as "=='NE'" contain quotes, so escape when quoting
     lhs <- dplyr::if_else(
         names(fmts) == "TRUE",
         names(fmts),
-        stringr::str_c("'", names(fmts), "'")
+        encodeString(names(fmts), quote = "\"")
     )
     formula_ls <- stringr::str_c(lhs, " ~ ", fmts) %>%
         purrr::map(stats::as.formula)

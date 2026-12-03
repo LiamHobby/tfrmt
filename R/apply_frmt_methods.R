@@ -322,35 +322,57 @@ apply_frmt.frmt_when <- function(frmt_def, .data, value, mock = FALSE, ...) {
                 !!value := str_to_prnt
             )
     } else {
-        .data <- dplyr::mutate(.data, !!value := as_numeric_vals(!!value))
         values_str <- rlang::as_label(value)
         n <- length(frmt_def$frmt_ls)
 
-        val_len <- length(dplyr::pull(.data, !!value))
-        right <- frmt_def$frmt_ls %>%
-            purrr::map(rlang::f_rhs) %>%
-            purrr::map(function(x) {
-                if (is_frmt(x)) {
-                    out <- x %>%
-                        apply_frmt(.data, value, ...) %>%
-                        dplyr::pull(!!value)
-                } else {
-                    out <- rep(x, val_len)
-                }
-                out
-            })
+        vals <- dplyr::pull(.data, !!value)
+        val_len <- length(vals)
+
+        # A character value column can hold text and numbers. Conditions that
+        # compare against a string (e.g. "=='NE'") are evaluated on the text,
+        # all others on the numbers.
+        if (is.character(vals)) {
+            num_vals <- suppressWarnings(as.numeric(vals))
+            not_num <- !is.na(vals) & is.na(num_vals)
+            num_data <- dplyr::mutate(.data, !!value := num_vals)
+        } else {
+            not_num <- rep(FALSE, val_len)
+            num_data <- .data
+        }
 
         left <- frmt_def$frmt_ls %>%
             purrr::map_chr(f_lhs_as_char) %>%
             dplyr::if_else(. == "TRUE", ., paste0(values_str, .)) %>%
             rlang::parse_exprs() %>%
-            purrr::map(rlang::eval_tidy, .data)
+            purrr::map(function(cond) {
+                cond_data <- if (has_string_literal(cond)) .data else num_data
+                rlang::eval_tidy(cond, cond_data)
+            })
 
         out <- rep(NA_character_, val_len)
         replaced <- rep(FALSE, val_len)
 
         for (i in seq_len(n)) {
-            out <- replace_val(out, left[[i]] & !replaced, right[[i]])
+            selected <- left[[i]] & !replaced
+            selected[is.na(selected)] <- FALSE
+
+            rhs <- rlang::f_rhs(frmt_def$frmt_ls[[i]])
+            if (is_frmt(rhs)) {
+                # format the full column so vector-wide formatting is
+                # unchanged, but blank out text this format isn't used for so
+                # numeric formats only warn about values they actually format
+                rhs_data <- dplyr::mutate(
+                    .data,
+                    !!value := replace(vals, not_num & !selected, NA)
+                )
+                right <- rhs %>%
+                    apply_frmt(rhs_data, value, ...) %>%
+                    dplyr::pull(!!value)
+            } else {
+                right <- rhs
+            }
+
+            out <- replace_val(out, selected, right)
             replaced <- replaced | (left[[i]] & !is.na(left[[i]]))
         }
 
@@ -410,4 +432,20 @@ as_numeric_vals <- function(vals) {
     }
 
     num_vals
+}
+
+#' Does an expression contain a string literal?
+#'
+#' Used by `frmt_when()` to evaluate conditions such as `=='NE'` against the
+#' text values rather than the numeric ones.
+#'
+#' @noRd
+has_string_literal <- function(expr) {
+    if (is.character(expr)) {
+        return(TRUE)
+    }
+    if (is.call(expr)) {
+        return(any(purrr::map_lgl(as.list(expr)[-1], has_string_literal)))
+    }
+    FALSE
 }

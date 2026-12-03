@@ -203,6 +203,11 @@ frmt <- function(
 #' must then be character; numeric formats convert their values to numbers
 #' before formatting.
 #'
+#' When converting numbers to character for the `value` column, keep their full
+#' precision with `format(x, digits = 17)`. `as.character()` keeps only 15
+#' significant digits, which can change how values round (e.g. `0.145000...02`
+#' formatted as `"x.xx"` becomes `"0.14"` instead of `"0.15"`).
+#'
 #' @param missing Value to replace missing values with
 #' @param mock_text Text shown in place of the values in mocks
 #'

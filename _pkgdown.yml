@@ -50,6 +50,7 @@ reference:
   - frmt
   - frmt_combine
   - frmt_when
+  - frmt_text
   - col_plan
   - span_structure
   - col_style_plan
