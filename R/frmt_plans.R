@@ -195,6 +195,31 @@ frmt <- function(
 }
 
 
+#' Text format
+#'
+#' Passes values through as text, without any numeric formatting. Use it for
+#' parameters that hold text (e.g. a treatment or category name) so they can be
+#' laid out as their own column among the result columns. The `value` column
+#' must then be character; numeric formats convert their values to numbers
+#' before formatting.
+#'
+#' @param missing Value to replace missing values with
+#' @param mock_text Text shown in place of the values in mocks
+#'
+#' @export
+#' @return frmt_text object
+#' @examples
+#'
+#' frmt_text()
+#'
+frmt_text <- function(missing = NULL, mock_text = "Text") {
+    structure(
+        list(expression = mock_text, missing = missing),
+        class = c("frmt_text", "frmt")
+    )
+}
+
+
 #' @export
 #' @rdname frmt
 frmt_combine <- function(expression, ..., missing = NULL) {

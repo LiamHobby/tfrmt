@@ -43,7 +43,7 @@ apply_frmt.frmt <- function(frmt_def, .data, value, mock = FALSE, ...) {
             !!value := frmt_def$expression
         )
     } else {
-        vals <- dplyr::pull(.data, !!value)
+        vals <- as_numeric_vals(dplyr::pull(.data, !!value))
 
         if (length(vals) == 0) {
             return(.data)
@@ -322,6 +322,7 @@ apply_frmt.frmt_when <- function(frmt_def, .data, value, mock = FALSE, ...) {
                 !!value := str_to_prnt
             )
     } else {
+        .data <- dplyr::mutate(.data, !!value := as_numeric_vals(!!value))
         values_str <- rlang::as_label(value)
         n <- length(frmt_def$frmt_ls)
 
@@ -368,4 +369,45 @@ apply_frmt.frmt_when <- function(frmt_def, .data, value, mock = FALSE, ...) {
             )
     }
     out
+}
+
+#' @export
+#'
+#' @rdname apply_frmt
+apply_frmt.frmt_text <- function(frmt_def, .data, value, mock = FALSE, ...) {
+    if (mock) {
+        return(dplyr::mutate(.data, !!value := frmt_def$expression))
+    }
+
+    vals <- as.character(dplyr::pull(.data, !!value))
+    if (!is.null(frmt_def$missing)) {
+        vals <- tidyr::replace_na(vals, frmt_def$missing)
+    }
+
+    dplyr::mutate(.data, !!value := vals)
+}
+
+#' Convert a character value column to numeric for numeric formatting
+#'
+#' A character `value` column is allowed so that text parameters can be
+#' formatted with `frmt_text()`. Numeric formats convert their values first.
+#'
+#' @noRd
+as_numeric_vals <- function(vals) {
+    if (!is.character(vals)) {
+        return(vals)
+    }
+
+    num_vals <- suppressWarnings(as.numeric(vals))
+    not_num <- unique(vals[!is.na(vals) & is.na(num_vals)])
+    if (length(not_num) > 0) {
+        warning(
+            "Non-numeric values could not be formatted as numbers and were set to missing: ",
+            toString(utils::head(not_num, 5)),
+            ". Use `frmt_text()` to keep text values.",
+            call. = FALSE
+        )
+    }
+
+    num_vals
 }
