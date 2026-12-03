@@ -14,16 +14,18 @@ row_grp_structure(group_val = ".default", element_block)
 
 - group_val:
 
-  A string or a named list of strings which represent the value of group
-  should be when the given frmt is implemented
+  A character vector or a named list of strings which represent the
+  value of group should be when the given frmt is implemented
 
 - element_block:
 
-  element_block() object to define the block styling
+  An
+  [`element_block()`](https://gsk-biostatistics.github.io/tfrmt/dev/reference/element_block.md)
+  object to define the block styling
 
 ## Value
 
-row_grp_structure object
+A `row_grp_structure` object
 
 ## See also
 
@@ -39,8 +41,13 @@ article](https://gsk-biostatistics.github.io/tfrmt/articles/row_grp_plan.html)
 
 ``` r
 
-## single grouping variable example
-row_grp_structure(group_val = c("A","C"), element_block(post_space = "---"))
+# single grouping variable example
+row_grp_structure(
+    group_val = c("A","C"),
+    element_block = element_block(
+        post_space = "---"
+    )
+)
 #> $group_val
 #> [1] "A" "C"
 #> 
@@ -57,8 +64,16 @@ row_grp_structure(group_val = c("A","C"), element_block(post_space = "---"))
 #> attr(,"class")
 #> [1] "row_grp_structure" "frmt_table"       
 
-## example with multiple grouping variables
-row_grp_structure(group_val = list(grp1 = "A", grp2 = "b"), element_block(post_space = " "))
+# example with multiple grouping variables
+row_grp_structure(
+    group_val = list(
+        grp1 = "A",
+        grp2 = "b"
+    ),
+    element_block = element_block(
+        post_space = " "
+    )
+)
 #> $group_val
 #> $group_val$grp1
 #> [1] "A"
